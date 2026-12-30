@@ -1,0 +1,60 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { createAutomod } from './automod.js';
+import { commands, handleCommand } from './commands/index.js';
+import { createStore } from './store.js';
+
+const fromRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+
+if (existsSync(fromRoot('.env'))) process.loadEnvFile(fromRoot('.env'));
+if (!process.env.DISCORD_TOKEN) {
+  console.error('DISCORD_TOKEN est vide. Copie .env.example en .env et colle le token du bot.');
+  process.exit(1);
+}
+
+const store = createStore(fromRoot('data/bot.sqlite'));
+const automod = createAutomod(store);
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
+  // Une raison contenant @everyone ne doit notifier personne.
+  allowedMentions: { parse: [] },
+});
+
+const safely = (promise) => promise.catch((error) => console.error('Erreur :', error));
+
+client.once(Events.ClientReady, (ready) => {
+  console.log(`Connecté en tant que ${ready.user.tag}`);
+  safely(ready.application.commands.set([...commands.values()].map((c) => c.data.toJSON())));
+});
+client.on(Events.InteractionCreate, (interaction) => {
+  if (interaction.isChatInputCommand()) safely(handleCommand(interaction, store));
+});
+client.on(Events.MessageCreate, (message) => safely(automod(message)));
+client.on(Events.MessageUpdate, (before, after) => {
+  if (before.content !== after.content) safely(automod(after, { edited: true }));
+});
+client.on(Events.Error, (error) => console.error('Erreur de connexion :', error));
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, async () => {
+    await client.destroy();
+    process.exit(0);
+  });
+}
+
+try {
+  await client.login(process.env.DISCORD_TOKEN);
+} catch (error) {
+  console.error('Connexion impossible :', error.message);
+  if (error.code === 'TokenInvalid') console.error('Vérifie le token dans le fichier .env.');
+  if (/disallowed intents/i.test(error.message)) {
+    console.error('Active "Server Members Intent" et "Message Content Intent" sur le portail développeur Discord.');
+  }
+  process.exit(1);
+}

@@ -48,7 +48,7 @@ async function run(name, options = {}, { member = moderator, permissions } = {})
     memberPermissions: new PermissionsBitField(permissions ?? commands.get(name).permission),
     inCachedGuild: () => true,
     deferReply: async () => {},
-    editReply: async (r) => { reply = r; },
+    editReply: async (r) => { reply = r.content; },
     options: {
       getString: get, getInteger: get, getBoolean: get, getChannel: get,
       getSubcommand: () => options.sub,
@@ -60,9 +60,15 @@ async function run(name, options = {}, { member = moderator, permissions } = {})
 }
 const did = (type) => calls.filter((c) => c[0] === type);
 
-test('les 13 commandes sont valides et uniques', () => {
-  assert.equal(commands.size, 13);
-  for (const c of commands.values()) assert.equal(c.data.toJSON().default_member_permissions, String(c.permission));
+test('les commandes sont valides, uniques et protégées', () => {
+  assert.equal(commands.size, 25);
+  const open = [];
+  for (const c of commands.values()) {
+    const wanted = c.permission === undefined ? null : String(c.permission);
+    assert.equal(c.data.toJSON().default_member_permissions ?? null, wanted);
+    if (!wanted) open.push(c.data.name);
+  }
+  assert.deepEqual(open.sort(), ['bug', 'classement', 'points', 'report', 'stats', 'succes', 'suggestion']);
 });
 
 test('ban : MP, bannissement, log', async () => {

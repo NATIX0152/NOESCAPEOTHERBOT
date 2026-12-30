@@ -1,6 +1,6 @@
 # NOESCAPEOTHERBOT
 
-Bot de modération Discord : sanctions, avertissements, auto-modération et logs.
+Bot de modération Discord : sanctions, avertissements, auto-modération, logs, tickets et fonctions pour un jeu d'horreur Roblox.
 
 ## Installation
 
@@ -12,8 +12,9 @@ Il faut [Node.js](https://nodejs.org) **22.13 ou plus récent**.
 2. Onglet **Bot** : clique sur **Reset Token** et copie le token. Ne le partage jamais : il donne le contrôle total du bot.
 3. Même onglet, active **Server Members Intent** et **Message Content Intent**, puis enregistre.
 4. Onglet **OAuth2**, dans le générateur d'URL, coche `bot` et `applications.commands`, puis ces permissions :
-   - Voir les salons, Envoyer des messages, Envoyer des messages dans les fils, Intégrer des liens, Voir les anciens messages
-   - Gérer les messages, Gérer les salons, Gérer les rôles (nécessaire à `/lock`)
+   - Voir les salons, Envoyer des messages, Envoyer des messages dans les fils, Intégrer des liens, Joindre des fichiers, Ajouter des réactions, Voir les anciens messages
+   - Gérer les messages, Gérer les salons, Gérer les rôles (nécessaire à `/lock`, aux tickets et au rôle annonces)
+   - Mentionner @everyone, @here et tous les rôles (pour que les annonces notifient)
    - Expulser des membres, Bannir des membres, Exclure temporairement des membres
 5. Ouvre l'URL générée et ajoute le bot à ton serveur.
 6. Dans **Paramètres du serveur > Rôles**, place le rôle du bot **au-dessus** des membres à modérer.
@@ -50,6 +51,51 @@ Choisis un salon de logs : `/config logs salon:#logs`
 | `/config` | Logs, filtres, mots interdits | Gérer le serveur |
 
 Les réponses ne sont visibles que par la personne qui lance la commande. `/lock` n'arrête pas les administrateurs ni les rôles explicitement autorisés à écrire dans le salon.
+
+### Pour la communauté
+
+| Commande | Effet | Qui |
+| --- | --- | --- |
+| `/bug` `/report` | Signaler un bug ou un joueur au staff | Tous |
+| `/suggestion` | Proposer une idée, avec votes 👍 / 👎 | Tous |
+| `/points` | Classement des chasseurs de monstres | Tous |
+| `/stats` `/classement` `/succes` | Statistiques, meilleurs joueurs, succès d'un joueur | Tous |
+| `/ticket-panneau` | Publier les boutons pour ouvrir un ticket | Gérer le serveur |
+| `/annonce` | Publier une annonce | Gérer le serveur |
+| `/monstre` | Faire apparaître un monstre tout de suite | Gérer le serveur |
+| `/gameban` `/gameunban` | Bannir ou débannir dans le jeu Roblox | Bannir des membres |
+
+## Régler les fonctions du jeu
+
+Rien n'est actif tant que ce n'est pas réglé. `/config voir` montre l'état.
+
+1. `/config role usage:Staff` : le rôle qui voit les tickets et traite les signalements.
+2. `/config salon` : un salon pour chaque fonction voulue (signalements, suggestions, annonces, statistiques, événements), et une catégorie pour les tickets.
+3. `/ticket-panneau` dans le salon où les joueurs demandent de l'aide.
+4. `/config role usage:Notifié par les annonces` : un rôle **sans aucune permission**, que chacun prend avec le bouton 🔔 sous les annonces.
+5. `/config spoiler-ajouter` : les mots qui dévoilent le jeu. Le message est republié masqué, sans sanction. `/config salon usage:Salon où les spoilers sont permis` crée une exception.
+
+À la fermeture d'un ticket, le salon est supprimé et la conversation (1000 derniers messages, sans les fichiers joints) part dans les logs. **Sans salon de logs, elle est perdue.**
+
+Les monstres apparaissent toutes les 1 à 3 heures, seulement si quelqu'un a parlé depuis le précédent.
+
+## Relier le jeu Roblox
+
+Après chaque changement dans `.env`, redémarre le bot.
+
+**Statistiques** : mets dans `ROBLOX_PLACE_ID` le nombre présent dans l'adresse du jeu.
+
+**Classement, succès et ban en jeu** :
+
+1. Sur <https://create.roblox.com/dashboard/credentials>, crée une clé API limitée à ton jeu, avec seulement :
+   - `universe.user-restriction:write` (ban)
+   - `universe.ordered-data-store.scope.entry:read` (classement)
+   - `universe-datastores.objects:read` (succès)
+2. Mets-la dans `ROBLOX_API_KEY`. **Elle permet de bannir dans ton jeu : ne la partage jamais.**
+3. Mets l'identifiant de ton serveur Discord dans `DISCORD_GUILD_ID` (mode développeur activé, clic droit sur le serveur, Copier l'identifiant). `/gameban` est refusé partout ailleurs.
+4. Dans Roblox Studio, crée un **Script** dans `ServerScriptService` et colle le contenu de [`roblox/ClassementDiscord.server.luau`](roblox/ClassementDiscord.server.luau). Règle `STAT` et `BADGES` en haut, puis publie le jeu.
+
+Le classement garde le meilleur score de chaque joueur. `/gameban` vise aussi les comptes secondaires détectés par Roblox, et la raison est montrée au joueur.
 
 ## Auto-modération
 

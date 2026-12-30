@@ -1,5 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { findBannedWord, hasInvite, SpamTracker } from './filters.js';
+import { maskSpoiler } from './features/spoilers.js';
 import { warnMember } from './moderation.js';
 
 const NOTICE_MS = 6000;
@@ -26,7 +27,7 @@ export function createAutomod(store, tracker = new SpamTracker()) {
     } else if (filters.words && findBannedWord(message.content, bannedWords)) {
       reason = 'Mot interdit';
     }
-    if (!reason) return;
+    if (!reason) return maskSpoiler(message, member, store);
 
     // Un message peut déjà avoir été supprimé : on continue quand même.
     await Promise.allSettled(toDelete.map((m) => m.delete()));

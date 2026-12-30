@@ -2,7 +2,10 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { createAutomod } from './automod.js';
-import { commands, handleCommand } from './commands/index.js';
+import { commands, handleCommand, handleComponent } from './commands/index.js';
+import { startHorrorEvents } from './features/horror.js';
+import { startStats } from './features/game.js';
+import { createRoblox } from './roblox.js';
 import { createStore } from './store.js';
 
 const fromRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -15,6 +18,11 @@ if (!process.env.DISCORD_TOKEN) {
 
 const store = createStore(fromRoot('data/bot.sqlite'));
 const automod = createAutomod(store);
+const roblox = createRoblox({
+  placeId: process.env.ROBLOX_PLACE_ID,
+  apiKey: process.env.ROBLOX_API_KEY,
+  adminGuildId: process.env.DISCORD_GUILD_ID,
+});
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -31,13 +39,20 @@ const safely = (promise) => promise.catch((error) => console.error('Erreur :', e
 client.once(Events.ClientReady, (ready) => {
   console.log(`Connecté en tant que ${ready.user.tag}`);
   safely(ready.application.commands.set([...commands.values()].map((c) => c.data.toJSON())));
+  startHorrorEvents(ready, store);
+  startStats(ready, store, roblox);
 });
 client.on(Events.InteractionCreate, (interaction) => {
-  if (interaction.isChatInputCommand()) safely(handleCommand(interaction, store));
+  if (interaction.isChatInputCommand()) safely(handleCommand(interaction, store, roblox));
+  else if (interaction.isButton() || interaction.isModalSubmit()) safely(handleComponent(interaction, store, roblox));
 });
 client.on(Events.MessageCreate, (message) => safely(automod(message)));
 client.on(Events.MessageUpdate, (before, after) => {
   if (before.content !== after.content) safely(automod(after, { edited: true }));
+});
+client.on(Events.ChannelDelete, (channel) => {
+  store.removeTicket(channel.id);
+  store.removeLock(channel.id);
 });
 client.on(Events.Error, (error) => console.error('Erreur de connexion :', error));
 

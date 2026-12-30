@@ -29,9 +29,10 @@ export async function notify(user, text) {
   await user.send(text).catch(() => {});
 }
 
-export async function sendLog(store, guild, { action, color = 0xed4245, target, moderator, reason, details }) {
+/** Renvoie false si un salon de logs est réglé mais que l'envoi a échoué. */
+export async function sendLog(store, guild, { action, color = 0xed4245, target, moderator, reason, details, files }) {
   const { logChannelId } = store.getConfig(guild.id);
-  if (!logChannelId) return;
+  if (!logChannelId) return true;
   const embed = new EmbedBuilder().setTitle(action).setColor(color).setTimestamp();
   if (target) embed.addFields({ name: 'Membre', value: `<@${target.id}> (${target.id})` });
   embed.addFields({ name: 'Auteur', value: `<@${moderator.id}>` });
@@ -39,9 +40,11 @@ export async function sendLog(store, guild, { action, color = 0xed4245, target, 
   if (details) embed.addFields({ name: 'Détails', value: details.slice(0, 1024) });
   try {
     const channel = await guild.channels.fetch(logChannelId);
-    await channel.send({ embeds: [embed] });
+    await channel.send({ embeds: [embed], files });
+    return true;
   } catch (error) {
     console.warn(`Log impossible sur le serveur ${guild.id} : ${error.message}`);
+    return false;
   }
 }
 

@@ -33,6 +33,30 @@ export function createStore(path) {
       channel_id TEXT PRIMARY KEY,
       previous TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS settings (
+      guild_id TEXT NOT NULL,
+      key TEXT NOT NULL,
+      value TEXT NOT NULL,
+      PRIMARY KEY (guild_id, key)
+    );
+    CREATE TABLE IF NOT EXISTS spoiler_words (
+      guild_id TEXT NOT NULL,
+      word TEXT NOT NULL,
+      PRIMARY KEY (guild_id, word)
+    );
+    CREATE TABLE IF NOT EXISTS tickets (
+      channel_id TEXT PRIMARY KEY,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      UNIQUE (guild_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS points (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      points INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    );
   `);
 
   const setColumn = (guildId, column, value) =>
@@ -89,5 +113,36 @@ export function createStore(path) {
     setLock: (channelId, previous) =>
       db.prepare('INSERT OR REPLACE INTO locks VALUES (?, ?)').run(channelId, JSON.stringify(previous)),
     removeLock: (channelId) => db.prepare('DELETE FROM locks WHERE channel_id = ?').run(channelId),
+
+    getSetting: (guildId, key) =>
+      db.prepare('SELECT value FROM settings WHERE guild_id = ? AND key = ?').get(guildId, key)?.value ?? null,
+    setSetting(guildId, key, value) {
+      if (value === null) db.prepare('DELETE FROM settings WHERE guild_id = ? AND key = ?').run(guildId, key);
+      else db.prepare('INSERT OR REPLACE INTO settings VALUES (?, ?, ?)').run(guildId, key, value);
+    },
+
+    getSpoilers: (guildId) =>
+      db.prepare('SELECT word FROM spoiler_words WHERE guild_id = ? ORDER BY word').all(guildId).map((r) => r.word),
+    addSpoiler: (guildId, word) =>
+      db.prepare('INSERT OR IGNORE INTO spoiler_words VALUES (?, ?)').run(guildId, word).changes > 0,
+    removeSpoiler: (guildId, word) =>
+      db.prepare('DELETE FROM spoiler_words WHERE guild_id = ? AND word = ?').run(guildId, word).changes > 0,
+
+    addTicket: (channelId, guildId, userId, type) =>
+      db.prepare('INSERT INTO tickets VALUES (?, ?, ?, ?)').run(channelId, guildId, userId, type),
+    getTicket: (channelId) => db.prepare('SELECT * FROM tickets WHERE channel_id = ?').get(channelId),
+    getUserTicket: (guildId, userId) =>
+      db.prepare('SELECT * FROM tickets WHERE guild_id = ? AND user_id = ?').get(guildId, userId),
+    removeTicket: (channelId) => db.prepare('DELETE FROM tickets WHERE channel_id = ?').run(channelId),
+
+    addPoints: (guildId, userId, points) =>
+      db
+        .prepare(
+          `INSERT INTO points VALUES (?, ?, ?)
+           ON CONFLICT DO UPDATE SET points = points + excluded.points RETURNING points`,
+        )
+        .get(guildId, userId, points).points,
+    topPoints: (guildId) =>
+      db.prepare('SELECT * FROM points WHERE guild_id = ? ORDER BY points DESC LIMIT 10').all(guildId),
   };
 }

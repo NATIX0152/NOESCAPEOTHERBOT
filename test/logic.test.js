@@ -56,4 +56,6 @@ test('base : réglages et avertissements séparés par serveur', () => {
   assert.ok(!s.removeWarning('autre', id));
   assert.ok(s.removeWarning('g', id));
   assert.equal(s.getWarnings('g', 'u').length, 1);
+  assert.ok(s.removeWarning('g', 2));
+  assert.equal(s.addWarning('g', 'u', 'm', 'r').id, 3);
 });

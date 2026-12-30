@@ -35,7 +35,12 @@ export const commands = [
 ];
 
 async function openTicket({ guild, user }, store, type) {
-  const existing = store.getUserTicket(guild.id, user.id);
+  let existing = store.getUserTicket(guild.id, user.id);
+  // Le salon a pu être supprimé pendant que le bot était arrêté.
+  if (existing && !guild.channels.cache.has(existing.channel_id)) {
+    store.removeTicket(existing.channel_id);
+    existing = undefined;
+  }
   if (existing) throw new UserError(`Tu as déjà un ticket ouvert : <#${existing.channel_id}>`);
   const staff = store.getSetting(guild.id, 'role:staff');
   if (!staff || !guild.roles.cache.has(staff)) throw new UserError('Le rôle staff n’est pas réglé (`/config role`).');

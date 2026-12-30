@@ -117,12 +117,21 @@ Utile seulement si ton hébergeur **endort** les applications sans visites (offr
 2. Ouvre `https://ton-adresse/health` : tu dois lire « Bot en ligne ».
 3. Sur <https://uptimerobot.com>, crée un moniteur **HTTP(s)** vers cette adresse `/health`, toutes les **5 minutes**. Il te prévient aussi si le bot est déconnecté.
 
-**Attention aux données** : beaucoup d'offres gratuites effacent les fichiers à chaque redémarrage, donc aussi les avertissements, réglages et points. Il faut un disque permanent, à indiquer dans `DATA_DIR`.
+**Attention aux données** : beaucoup d'offres gratuites effacent les fichiers à chaque redémarrage, donc aussi les avertissements, réglages et points. Utilise la base externe ci-dessous, ou un disque permanent indiqué dans `DATA_DIR`.
 
 Ne lance jamais le bot à deux endroits en même temps : il répondrait en double.
+
+## Garder les données (base externe gratuite)
+
+1. Crée un compte sur <https://turso.tech>, puis une base de données (par exemple `bot`).
+2. Dans la page de la base, copie son adresse (`libsql://…`) et crée un jeton (*token*) avec accès **lecture et écriture**, sans expiration.
+3. Chez l'hébergeur, ajoute les variables `TURSO_DATABASE_URL` (l'adresse) et `TURSO_AUTH_TOKEN` (le jeton, **secret**).
+4. Redéploie. Le journal doit afficher `Données enregistrées dans la base externe.`
+
+Les tables se créent toutes seules. Si la base est injoignable au démarrage, le bot s'arrête au lieu de repartir de zéro. Pendant une coupure plus tard, il garde les changements en mémoire et les renvoie. N'utilise pas la même base pour deux bots.
 
 ## Bon à savoir
 
 - Le bot ne fonctionne que tant que `npm start` tourne : pour l'avoir 24 h/24, il faut un hébergement (VPS…).
-- Les données sont dans `data/bot.sqlite`. Sauvegarde ce fichier si tu changes de machine.
+- Sans base externe, les données sont dans `data/bot.sqlite`. Sauvegarde ce fichier si tu changes de machine.
 - Tests : `npm test`

@@ -8,6 +8,7 @@ import { startHorrorEvents } from './features/horror.js';
 import { startStats } from './features/game.js';
 import { startKeepAlive } from './keepalive.js';
 import { createRoblox } from './roblox.js';
+import { openRemoteStore } from './remote.js';
 import { createStore } from './store.js';
 
 const fromRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -18,8 +19,6 @@ if (!process.env.DISCORD_TOKEN) {
   process.exit(1);
 }
 
-const store = createStore(join(process.env.DATA_DIR || fromRoot('data'), 'bot.sqlite'));
-const automod = createAutomod(store);
 const roblox = createRoblox({
   placeId: process.env.ROBLOX_PLACE_ID,
   apiKey: process.env.ROBLOX_API_KEY,
@@ -38,6 +37,25 @@ const client = new Client({
 
 // Les hébergeurs web fournissent PORT ; ailleurs (PC, VPS), la page est inutile.
 if (process.env.PORT) startKeepAlive(Number(process.env.PORT), () => client.isReady());
+
+const { TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, DATA_DIR, RENDER } = process.env;
+let store;
+let remote;
+if (TURSO_DATABASE_URL) {
+  try {
+    ({ store, remote } = await openRemoteStore({ url: TURSO_DATABASE_URL, authToken: TURSO_AUTH_TOKEN }));
+  } catch (error) {
+    // Démarrer avec une base vide ferait croire que tout est perdu : on préfère s'arrêter.
+    console.error('Base externe inaccessible :', error.message);
+    console.error('Vérifie TURSO_DATABASE_URL et TURSO_AUTH_TOKEN.');
+    process.exit(1);
+  }
+  console.log('Données enregistrées dans la base externe.');
+} else {
+  store = createStore(join(DATA_DIR || fromRoot('data'), 'bot.sqlite'));
+  if (RENDER && !DATA_DIR) console.warn('ATTENTION : sans TURSO_DATABASE_URL, les données seront effacées au prochain redémarrage.');
+}
+const automod = createAutomod(store);
 
 const safely = (promise) => promise.catch((error) => console.error('Erreur :', error));
 
@@ -64,6 +82,7 @@ client.on(Events.Error, (error) => console.error('Erreur de connexion :', error)
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, async () => {
     await client.destroy();
+    if (remote && !(await remote.flush(10_000))) console.error('Des changements récents n’ont pas pu être enregistrés.');
     process.exit(0);
   });
 }

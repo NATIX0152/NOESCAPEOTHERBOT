@@ -109,6 +109,18 @@ Le message est supprimé et le membre reçoit un avertissement. Les membres ayan
 
 Sanctions automatiques, avertissements manuels compris : **mute d'1 h** à 3 et 4 avertissements, **expulsion** à partir de 5. Les avertissements n'expirent pas : retire-les avec `/unwarn`.
 
+## Garder le bot en ligne (anti-veille)
+
+Utile seulement si ton hébergeur **endort** les applications sans visites (offres web gratuites). Sur un VPS ou un hébergeur de bots, ce n'est pas nécessaire.
+
+1. Déploie cette version. Le journal doit afficher `Page anti-veille ouverte sur le port …`. Sinon, ajoute la variable `PORT` (par exemple `3000`) chez l'hébergeur.
+2. Ouvre `https://ton-adresse/health` : tu dois lire « Bot en ligne ».
+3. Sur <https://uptimerobot.com>, crée un moniteur **HTTP(s)** vers cette adresse `/health`, toutes les **5 minutes**. Il te prévient aussi si le bot est déconnecté.
+
+**Attention aux données** : beaucoup d'offres gratuites effacent les fichiers à chaque redémarrage, donc aussi les avertissements, réglages et points. Il faut un disque permanent, à indiquer dans `DATA_DIR`.
+
+Ne lance jamais le bot à deux endroits en même temps : il répondrait en double.
+
 ## Bon à savoir
 
 - Le bot ne fonctionne que tant que `npm start` tourne : pour l'avoir 24 h/24, il faut un hébergement (VPS…).

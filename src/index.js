@@ -1,10 +1,12 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { createAutomod } from './automod.js';
 import { commands, handleCommand, handleComponent } from './commands/index.js';
 import { startHorrorEvents } from './features/horror.js';
 import { startStats } from './features/game.js';
+import { startKeepAlive } from './keepalive.js';
 import { createRoblox } from './roblox.js';
 import { createStore } from './store.js';
 
@@ -16,7 +18,7 @@ if (!process.env.DISCORD_TOKEN) {
   process.exit(1);
 }
 
-const store = createStore(fromRoot('data/bot.sqlite'));
+const store = createStore(join(process.env.DATA_DIR || fromRoot('data'), 'bot.sqlite'));
 const automod = createAutomod(store);
 const roblox = createRoblox({
   placeId: process.env.ROBLOX_PLACE_ID,
@@ -33,6 +35,9 @@ const client = new Client({
   // Une raison contenant @everyone ne doit notifier personne.
   allowedMentions: { parse: [] },
 });
+
+// Les hébergeurs web fournissent PORT ; ailleurs (PC, VPS), la page est inutile.
+if (process.env.PORT) startKeepAlive(Number(process.env.PORT), () => client.isReady());
 
 const safely = (promise) => promise.catch((error) => console.error('Erreur :', error));
 

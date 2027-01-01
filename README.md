@@ -115,7 +115,8 @@ Utile seulement si ton hébergeur **endort** les applications sans visites (offr
 
 1. Déploie cette version. Le journal doit afficher `Page anti-veille ouverte sur le port …`. Sinon, ajoute la variable `PORT` (par exemple `3000`) chez l'hébergeur.
 2. Ouvre `https://ton-adresse/health` : tu dois lire « Bot en ligne ».
-3. Sur <https://uptimerobot.com>, crée un moniteur **HTTP(s)** vers cette adresse `/health`, toutes les **5 minutes**. Il te prévient aussi si le bot est déconnecté.
+3. Après environ une minute, le journal affiche `Anti-veille active` : le bot visite lui-même son adresse. C'est automatique sur Render ; ailleurs, mets l'adresse publique dans `PUBLIC_URL`.
+4. En complément, pour réveiller le bot s'il s'arrête : sur <https://uptimerobot.com>, crée un moniteur **HTTP(s)** vers cette adresse `/health`, toutes les **5 minutes**. Il te prévient aussi si le bot est déconnecté.
 
 **Attention aux données** : beaucoup d'offres gratuites effacent les fichiers à chaque redémarrage, donc aussi les avertissements, réglages et points. Utilise la base externe ci-dessous, ou un disque permanent indiqué dans `DATA_DIR`.
 

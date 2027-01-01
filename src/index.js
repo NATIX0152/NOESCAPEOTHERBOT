@@ -6,7 +6,7 @@ import { createAutomod } from './automod.js';
 import { commands, handleCommand, handleComponent } from './commands/index.js';
 import { startHorrorEvents } from './features/horror.js';
 import { startStats } from './features/game.js';
-import { startKeepAlive } from './keepalive.js';
+import { startKeepAlive, startSelfPing } from './keepalive.js';
 import { createRoblox } from './roblox.js';
 import { openRemoteStore } from './remote.js';
 import { createStore } from './store.js';
@@ -37,6 +37,9 @@ const client = new Client({
 
 // Les hébergeurs web fournissent PORT ; ailleurs (PC, VPS), la page est inutile.
 if (process.env.PORT) startKeepAlive(Number(process.env.PORT), () => client.isReady());
+// Render fournit l'adresse publique ; ailleurs, PUBLIC_URL permet de l'indiquer.
+const publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
+if (process.env.PORT && publicUrl) startSelfPing(publicUrl);
 
 const { TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, DATA_DIR, RENDER } = process.env;
 let store;
@@ -77,6 +80,12 @@ client.on(Events.ChannelDelete, (channel) => {
   store.removeTicket(channel.id);
   store.removeLock(channel.id);
 });
+client.on(Events.ShardDisconnect, (event) => console.error(`Déconnecté de Discord (code ${event.code}).`));
+client.on(Events.ShardReconnecting, () => console.warn('Connexion à Discord perdue, reconnexion…'));
+client.on(Events.ShardResume, () => console.log('Reconnecté à Discord.'));
+client.rest.on('rateLimited', ({ timeToReset, route }) => {
+  if (timeToReset > 10_000) console.warn(`Discord limite le bot pendant ${Math.ceil(timeToReset / 1000)} s (${route}).`);
+});
 client.on(Events.Error, (error) => console.error('Erreur de connexion :', error));
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
@@ -86,6 +95,12 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     process.exit(0);
   });
 }
+
+setTimeout(() => {
+  if (!client.isReady()) {
+    console.error('Toujours pas connecté à Discord après 1 minute. L’adresse IP de l’hébergeur est peut-être limitée par Discord.');
+  }
+}, 60_000).unref();
 
 try {
   await client.login(process.env.DISCORD_TOKEN);
